@@ -2,9 +2,10 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { health } from '../economy/model';
 import { useGame } from '../game/store';
-import { decayTexture, graffitiTexture, tarpTexture, textTexture, windowTexture } from '../game/textures';
+import { decayTexture, graffitiTexture, hoardingTexture, netTexture, tarpTexture, textTexture, windowTexture } from '../game/textures';
 import { BUILDINGS, COLLIDERS, ROADS, type Bld } from './layout';
 import { useStaticObstacles } from './useObstacles';
+import { AD_SLOTS } from '../game/ads';
 
 export const useHealth = () => useGame((s) => Math.round(health(s.econ) * 20) / 20);
 
@@ -170,13 +171,66 @@ function faceFrame(b: Bld, f: Face, off: number) {
   }
 }
 
-/** Abandono visível sem "borrões": infiltração, reboco caído, pichação, lona e andaime de obra parada. */
+const OBRAS = [
+  { nome: 'REFORMA DO EDIFÍCIO SEDE', valor: 'R$ 87.400.000,00', inicio: '03/2014', previsto: '12/2016' },
+  { nome: 'MODERNIZAÇÃO DA FACHADA', valor: 'R$ 41.900.000,00', inicio: '08/2015', previsto: '08/2017' },
+  { nome: 'ADEQUAÇÃO À ACESSIBILIDADE', valor: 'R$ 23.150.000,00', inicio: '01/2013', previsto: '01/2014' },
+  { nome: 'RETROFIT SUSTENTÁVEL', valor: 'R$ 112.000.000,00', inicio: '05/2016', previsto: '05/2019' },
+];
+
+/** Uma face tem um painel publicitário? (para não cobrir o anúncio com tela) */
+function faceHasAd(b: Bld, f: Face) {
+  const fr = faceFrame(b, f, 0);
+  return AD_SLOTS.some((s) => s.kind === 'empena' && Math.abs(s.pos[0] - fr.p[0]) < 1 && Math.abs(s.pos[2] - fr.p[1]) < 1);
+}
+
+/** Obra parada: tapume, tela de proteção, andaime, placa oficial, guindaste e ferramentas largadas — sem ninguém trabalhando. */
 function Decay({ b }: { b: Bld }) {
   const variant = useMemo(() => [...b.id].reduce((a, ch) => a + ch.charCodeAt(0), 0), [b.id]);
   const faces: Face[] = ['x+', 'x-', 'z+', 'z-'];
   const main: Face = (b.face as Face) ?? 'z+';
-  const big = b.kind === 'ministry' || b.kind === 'office';
-  const tarp = big ? faceFrame(b, main, 0.9) : null;
+  const big = b.kind === 'ministry' || b.kind === 'office' || b.kind === 'generic';
+  const tall = big && b.h >= 15;
+  const obra = OBRAS[variant % OBRAS.length];
+  const placa = useMemo(
+    () =>
+      textTexture('placa-obra', ['GOVERNO FICTÍCIO — OBRA PÚBLICA', obra.nome, `VALOR: ${obra.valor}`, `INÍCIO: ${obra.inicio} · PREVISÃO: ${obra.previsto}`, 'SITUAÇÃO: PARALISADA'], {
+        w: 768,
+        h: 480,
+        bg: '#f4f1e8',
+        fg: '#1f3b2c',
+        border: '#1f9d55',
+      }),
+    [obra],
+  );
+  const netMats = useMemo(() => {
+    const m = new Map<number, THREE.MeshStandardMaterial>();
+    return (w: number, h: number) => {
+      const k = Math.round(w) * 1000 + Math.round(h);
+      if (!m.has(k)) {
+        const t = netTexture().clone();
+        t.repeat.set(w / 1.2, h / 1.2);
+        t.needsUpdate = true;
+        m.set(k, new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 1 }));
+      }
+      return m.get(k)!;
+    };
+  }, []);
+  const hoardMat = useMemo(() => {
+    const m = new Map<number, THREE.MeshStandardMaterial>();
+    return (w: number) => {
+      const k = Math.max(1, Math.round(w / 6));
+      if (!m.has(k)) {
+        const t = hoardingTexture().clone();
+        t.repeat.set(k, 1);
+        t.needsUpdate = true;
+        m.set(k, new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }));
+      }
+      return m.get(k)!;
+    };
+  }, []);
+  const netTop = b.kind === 'ministry' ? b.h - 5 : b.h * 0.82;
+  const mainF = faceFrame(b, main, 1.4);
   return (
     <group>
       {faces.map((f, i) => {
@@ -188,47 +242,188 @@ function Decay({ b }: { b: Bld }) {
           </mesh>
         );
       })}
-      {(() => {
-        const fr = faceFrame(b, main, 0.06);
-        const gw = Math.min(5, fr.w * 0.6);
-        return (
-          <mesh position={[fr.p[0], 1.5, fr.p[1]]} rotation={[0, fr.r, 0]}>
-            <planeGeometry args={[gw, gw / 4]} />
-            <meshStandardMaterial map={graffitiTexture(variant)} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-3} />
-          </mesh>
-        );
-      })()}
-      {tarp && (
-        <group position={[tarp.p[0], 0, tarp.p[1]]} rotation={[0, tarp.r, 0]}>
-          {/* lona azul pendurada no andaime */}
-          <mesh position={[-tarp.w * 0.18, b.h * 0.47, 0.05]} rotation={[0.04, 0, 0]}>
-            <planeGeometry args={[tarp.w * 0.5, b.h * 0.34]} />
+
+      {/* tela de proteção e andaime em volta do prédio */}
+      {tall &&
+        faces.map((f) => {
+          if (faceHasAd(b, f)) return null;
+          const fr = faceFrame(b, f, 0.9);
+          const w = fr.w + 1.8;
+          const h = netTop - 2.6;
+          return (
+            <group key={`net${f}`} position={[fr.p[0], 0, fr.p[1]]} rotation={[0, fr.r, 0]}>
+              <mesh position={[0, 2.6 + h / 2, 0.08]} material={netMats(w, h)}>
+                <planeGeometry args={[w, h]} />
+              </mesh>
+              {Array.from({ length: Math.max(2, Math.round(w / 4)) + 1 }).map((_, k, arr) => (
+                <mesh key={k} position={[-w / 2 + (k * w) / (arr.length - 1), netTop / 2, -0.15]}>
+                  <boxGeometry args={[0.1, netTop, 0.1]} />
+                  <meshStandardMaterial color="#8d939a" />
+                </mesh>
+              ))}
+              {Array.from({ length: Math.floor(netTop / 3) }).map((_, k) => (
+                <mesh key={`h${k}`} position={[0, 3 + k * 3, -0.15]}>
+                  <boxGeometry args={[w, 0.08, 0.08]} />
+                  <meshStandardMaterial color="#8d939a" />
+                </mesh>
+              ))}
+            </group>
+          );
+        })}
+
+      {/* lona azul na fachada principal */}
+      {tall && !faceHasAd(b, main) && (
+        <group position={[faceFrame(b, main, 1.05).p[0], 0, faceFrame(b, main, 1.05).p[1]]} rotation={[0, mainF.r, 0]}>
+          <mesh position={[-mainF.w * 0.2, Math.min(netTop - 3, b.h * 0.47), 0.05]} rotation={[0.04, 0, 0]}>
+            <planeGeometry args={[mainF.w * 0.45, Math.min(b.h * 0.3, 7)]} />
             <meshStandardMaterial map={tarpTexture()} side={THREE.DoubleSide} roughness={0.8} />
           </mesh>
-          {/* andaime: montantes e travessas */}
-          {[-0.45, -0.18, 0.09].map((k) => (
-            <mesh key={k} position={[tarp.w * k, b.h * 0.36, -0.15]}>
-              <boxGeometry args={[0.12, b.h * 0.72, 0.12]} />
-              <meshStandardMaterial color="#8d939a" metalness={0.5} />
-            </mesh>
-          ))}
-          {[0.2, 0.4, 0.6, 0.7].map((k) => (
-            <mesh key={k} position={[-tarp.w * 0.18, b.h * k, -0.15]}>
-              <boxGeometry args={[tarp.w * 0.56, 0.1, 0.1]} />
-              <meshStandardMaterial color="#8d939a" metalness={0.5} />
-            </mesh>
-          ))}
-          {[0.2, 0.4].map((k) => (
-            <mesh key={k} position={[-tarp.w * 0.18, b.h * k + 0.06, -0.5]}>
-              <boxGeometry args={[tarp.w * 0.56, 0.06, 0.8]} />
-              <meshStandardMaterial color="#9b7b52" />
-            </mesh>
-          ))}
         </group>
       )}
+
+      {/* tapume em volta, com portão fechado por corrente na frente */}
+      {faces.map((f) => {
+        const fr = faceFrame(b, f, 1.4);
+        const w = fr.w + 2.8;
+        const isMain = f === main;
+        return (
+          <group key={`tap${f}`} position={[fr.p[0], 0, fr.p[1]]} rotation={[0, fr.r, 0]}>
+            {(isMain ? [[-w / 2 + (w / 2 - 2) / 2, w / 2 - 2], [w / 2 - (w / 2 - 2) / 2, w / 2 - 2]] : [[0, w]]).map(([x, ww], k) => (
+              <mesh key={k} position={[x, 1.2, 0]} castShadow material={hoardMat(ww)}>
+                <boxGeometry args={[ww, 2.4, 0.08]} />
+              </mesh>
+            ))}
+            {isMain && (
+              <>
+                {/* portão de tela fechado com corrente e cadeado */}
+                <mesh position={[0, 1.15, 0]} material={netMats(4, 2.3)}>
+                  <planeGeometry args={[4, 2.3]} />
+                </mesh>
+                {[-2, 2].map((x) => (
+                  <mesh key={x} position={[x, 1.25, 0]}>
+                    <boxGeometry args={[0.12, 2.5, 0.12]} />
+                    <meshStandardMaterial color="#6b7076" />
+                  </mesh>
+                ))}
+                <mesh position={[0, 1.2, 0.06]} rotation={[0, 0, Math.PI / 2]}>
+                  <torusGeometry args={[0.12, 0.03, 6, 12]} />
+                  <meshStandardMaterial color="#8a6d3b" />
+                </mesh>
+                <mesh position={[0, 1.05, 0.08]}>
+                  <boxGeometry args={[0.14, 0.18, 0.06]} />
+                  <meshStandardMaterial color="#c9a227" />
+                </mesh>
+                <mesh position={[0, 1.6, 0.07]}>
+                  <planeGeometry args={[1.8, 0.5]} />
+                  <meshStandardMaterial map={textTexture('aviso-obra', ['OBRA PARALISADA', 'aguardando aditivo'], { w: 512, h: 140, bg: '#f2c230', fg: '#111', border: '#111' })} />
+                </mesh>
+                {/* pichação no tapume */}
+                <mesh position={[-w / 4, 1.25, 0.06]}>
+                  <planeGeometry args={[Math.min(4.5, w / 2 - 2.6), Math.min(4.5, w / 2 - 2.6) / 4]} />
+                  <meshStandardMaterial map={graffitiTexture(variant)} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} />
+                </mesh>
+                {/* placa oficial da obra */}
+                <group position={[w / 4, 0, 0.6]}>
+                  <mesh position={[0, 3.6, 0]} castShadow>
+                    <boxGeometry args={[3.3, 2.1, 0.08]} />
+                    <meshStandardMaterial color="#e9e5da" />
+                  </mesh>
+                  <mesh position={[0, 3.6, 0.045]}>
+                    <planeGeometry args={[3.2, 2]} />
+                    <meshStandardMaterial map={placa} />
+                  </mesh>
+                  {[-1.4, 1.4].map((x) => (
+                    <mesh key={x} position={[x, 1.3, -0.05]}>
+                      <boxGeometry args={[0.1, 2.6, 0.1]} />
+                      <meshStandardMaterial color="#7a5a3a" />
+                    </mesh>
+                  ))}
+                </group>
+                {/* cones, betoneira parada, carrinho de mão e capacete largado */}
+                {[-3.2, -2.4, 2.6].map((x, k) => (
+                  <group key={k} position={[x, 0, 1.6 + (k % 2) * 0.4]}>
+                    <mesh position={[0, 0.35, 0]}>
+                      <coneGeometry args={[0.22, 0.7, 10]} />
+                      <meshStandardMaterial color="#f97316" />
+                    </mesh>
+                    <mesh position={[0, 0.4, 0]}>
+                      <cylinderGeometry args={[0.135, 0.15, 0.1, 10]} />
+                      <meshStandardMaterial color="#f5f5f5" />
+                    </mesh>
+                  </group>
+                ))}
+                {big && (
+                  <group position={[w / 2 + 1.6, 0, 1.8]} rotation={[0, 0.5, 0]}>
+                    <mesh position={[0, 1.05, 0]} rotation={[0, 0, 0.5]} castShadow>
+                      <cylinderGeometry args={[0.45, 0.65, 1.3, 12]} />
+                      <meshStandardMaterial color="#d97706" />
+                    </mesh>
+                    <mesh position={[0, 0.45, 0]}>
+                      <boxGeometry args={[1.4, 0.15, 0.9]} />
+                      <meshStandardMaterial color="#5b6168" />
+                    </mesh>
+                    {[-0.5, 0.5].map((z) => (
+                      <mesh key={z} position={[-0.3, 0.25, z]} rotation={[Math.PI / 2, 0, 0]}>
+                        <cylinderGeometry args={[0.25, 0.25, 0.12, 10]} />
+                        <meshStandardMaterial color="#1f1f1f" />
+                      </mesh>
+                    ))}
+                  </group>
+                )}
+                <group position={[-w / 2 - 1.2, 0, 1.4]} rotation={[0, -0.7, 0.12]}>
+                  <mesh position={[0, 0.45, 0]}>
+                    <boxGeometry args={[0.6, 0.3, 0.9]} />
+                    <meshStandardMaterial color="#4d7c4a" />
+                  </mesh>
+                  <mesh position={[0, 0.25, 0.5]} rotation={[0, 0, Math.PI / 2]}>
+                    <cylinderGeometry args={[0.2, 0.2, 0.08, 10]} />
+                    <meshStandardMaterial color="#1f1f1f" />
+                  </mesh>
+                </group>
+                <mesh position={[1.2, 0.12, 1.3]} rotation={[0.3, 0, 0.2]}>
+                  <sphereGeometry args={[0.18, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+                  <meshStandardMaterial color="#facc15" side={THREE.DoubleSide} />
+                </mesh>
+              </>
+            )}
+          </group>
+        );
+      })}
+
+      {/* guindaste parado nos prédios mais altos */}
+      {big && b.h >= 24 && (
+        <group position={[faceFrame(b, faces[(variant + 1) % 4], 4).p[0], 0, faceFrame(b, faces[(variant + 1) % 4], 4).p[1]]} rotation={[0, (variant % 7) * 0.6, 0]}>
+          <mesh position={[0, (b.h + 10) / 2, 0]}>
+            <boxGeometry args={[1, b.h + 10, 1]} />
+            <meshStandardMaterial color="#c2410c" roughness={0.8} />
+          </mesh>
+          <mesh position={[5, b.h + 10.4, 0]}>
+            <boxGeometry args={[22, 0.8, 0.8]} />
+            <meshStandardMaterial color="#c2410c" roughness={0.8} />
+          </mesh>
+          <mesh position={[-4.2, b.h + 9.4, 0]}>
+            <boxGeometry args={[2.2, 1.6, 1.4]} />
+            <meshStandardMaterial color="#6b7280" />
+          </mesh>
+          <mesh position={[0.9, b.h + 11.6, 0]} rotation={[0, 0, 0.25]}>
+            <boxGeometry args={[0.5, 2.6, 0.5]} />
+            <meshStandardMaterial color="#c2410c" />
+          </mesh>
+          {/* cabo e gancho parados */}
+          <mesh position={[13, b.h + 5, 0]}>
+            <cylinderGeometry args={[0.03, 0.03, 10.6, 4]} />
+            <meshStandardMaterial color="#222" />
+          </mesh>
+          <mesh position={[13, b.h - 0.4, 0]}>
+            <boxGeometry args={[0.5, 0.6, 0.3]} />
+            <meshStandardMaterial color="#f2c230" />
+          </mesh>
+        </group>
+      )}
+
       {/* entulho */}
       {[0, 1, 2].map((i) => (
-        <mesh key={i} position={[b.x - b.w / 2 - 1.2 + (i % 2) * 1.2, 0.3, b.z + (i - 1) * 1.6]} rotation={[0, i * 0.7, 0]} castShadow>
+        <mesh key={i} position={[b.x - b.w / 2 - 2.2 + (i % 2) * 1.2, 0.3, b.z + (i - 1) * 1.6]} rotation={[0, i * 0.7, 0]} castShadow>
           <boxGeometry args={[1.1, 0.6, 0.9]} />
           <meshStandardMaterial color={i === 1 ? '#b8afa3' : '#9c9389'} />
         </mesh>

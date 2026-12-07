@@ -214,3 +214,67 @@ export function graffitiTexture(variant: number): THREE.CanvasTexture {
   grafCache.set(v, t);
   return t;
 }
+
+let netTex: THREE.CanvasTexture | null = null;
+/** Tela de proteção de obra (verde, semitransparente, com trama). */
+export function netTexture(): THREE.CanvasTexture {
+  if (netTex) return netTex;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = 'rgba(38,120,70,0.55)';
+  g.fillRect(0, 0, 64, 64);
+  g.strokeStyle = 'rgba(20,70,40,0.9)';
+  g.lineWidth = 3;
+  for (let i = 0; i <= 64; i += 16) {
+    g.beginPath();
+    g.moveTo(i, 0);
+    g.lineTo(i, 64);
+    g.moveTo(0, i);
+    g.lineTo(64, i);
+    g.stroke();
+  }
+  netTex = new THREE.CanvasTexture(c);
+  netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
+  netTex.colorSpace = THREE.SRGBColorSpace;
+  return netTex;
+}
+
+let hoardTex: THREE.CanvasTexture | null = null;
+/** Tapume de madeira com faixa zebrada e aviso. */
+export function hoardingTexture(): THREE.CanvasTexture {
+  if (hoardTex) return hoardTex;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#c8a46a';
+  g.fillRect(0, 0, 512, 128);
+  g.strokeStyle = 'rgba(90,60,30,0.45)';
+  g.lineWidth = 2;
+  for (let x = 0; x < 512; x += 64) {
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.lineTo(x, 128);
+    g.stroke();
+  }
+  for (let x = -24; x < 512; x += 24) {
+    g.fillStyle = (x / 24) % 2 ? '#f2c230' : '#1b1b1b';
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.lineTo(x + 24, 0);
+    g.lineTo(x + 12, 16);
+    g.lineTo(x - 12, 16);
+    g.fill();
+  }
+  g.fillStyle = '#b3261e';
+  g.font = '900 34px Arial Black, Arial, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('OBRA • PROIBIDA A ENTRADA', 256, 72);
+  hoardTex = new THREE.CanvasTexture(c);
+  hoardTex.wrapS = THREE.RepeatWrapping;
+  hoardTex.colorSpace = THREE.SRGBColorSpace;
+  return hoardTex;
+}
