@@ -277,6 +277,8 @@ function Trees() {
       if (Math.abs(x) < 60 && z < 100 && z > -180) continue;
       if (x > 60 && x < 100 && z < 100) continue;
       if (x > 135 && x < 190 && z > 15 && z < 65) continue;
+      // base aérea: pátio, pista e saída do carro oficial livres
+      if (x > 112 && z < -143) continue;
       a.push([x, z, 0.8 + rnd() * 0.7]);
     }
     return a;
