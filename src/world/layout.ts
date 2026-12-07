@@ -47,7 +47,7 @@ const WEST_LABELS = [
   'MINISTÉRIO DO JÁ VOLTO',
   'MINISTÉRIO DAS REUNIÕES SOBRE REUNIÕES',
   'MINISTÉRIO DO PLANEJAMENTO DE AMANHÃ',
-  'SECRETARIA ESPECIAL DE ASSUNTOS ESPECIAIS',
+  'MINISTÉRIO DOS ASSUNTOS ESPECIAIS ESPECIALÍSSIMOS',
   'MINISTÉRIO DA PICANHA (EM IMPLANTAÇÃO)',
   'MINISTÉRIO DO OFÍCIO Nº 4.817',
   'MINISTÉRIO DA OBRA PARADA',
@@ -56,7 +56,7 @@ const EAST_LABELS = [
   'MINISTÉRIO DA DESBUROCRATIZAÇÃO (SENHA 1 DE 9.999)',
   'MINISTÉRIO DA COMUNICAÇÃO DO QUE NÃO FOI FEITO',
   'MINISTÉRIO DO CAFEZINHO',
-  'TESOURO NACIONAL (FICTÍCIO)',
+  'MINISTÉRIO DO TESOURO (SÓ SOBROU O COFRE)',
   'MINISTÉRIO DA PROMESSA CUMPRIDA (VAZIO)',
   'MINISTÉRIO DO GRUPO DE TRABALHO',
   'MINISTÉRIO DO PRAZO PRORROGADO',
@@ -94,7 +94,7 @@ const offices: [number, number, number, number, number, string, number?][] = [
   [0, 190, 22, 14, 10, '#d5cab8'],
 ];
 offices.forEach(([x, z, w, d, h, color, dmg], i) =>
-  BUILDINGS.push(i === 0 ? { id: 'bc', x, z, w, d, h, color: '#9fb3c8', kind: 'office', label: 'BANCO CENTRAL (FICTÍCIO)', face: 'x+' } : { id: `off${i}`, x, z, w, d, h, color, kind: 'office', damage: dmg }),
+  BUILDINGS.push(i === 0 ? { id: 'bc', x, z, w, d, h, color: '#9fb3c8', kind: 'office', label: 'BANCO CENTRAL (INDEPENDENTE, POR ENQUANTO)', face: 'x+' } : { id: `off${i}`, x, z, w, d, h, color, kind: 'office', damage: dmg }),
 );
 
 // Casas (bairro residencial)
@@ -187,8 +187,8 @@ box(PLANALTO.x, PLANALTO.z, PLANALTO.w - 6, PLANALTO.d - 6);
   box(146, 52, 4, 2); // caixa
 }
 // Base aérea: avião estacionado (fuselagem + asas baixas) e terminal
-box(AIRPORT.planeX, AIRPORT.planeZ, 32, 4.4);
-box(AIRPORT.planeX + 1, AIRPORT.planeZ, 5, 26);
+box(AIRPORT.planeX + 1.8, AIRPORT.planeZ, 35, 4.4);
+box(AIRPORT.planeX + 0.5, AIRPORT.planeZ, 8, 27);
 box(AIRPORT.terminal.x, AIRPORT.terminal.z, AIRPORT.terminal.w, AIRPORT.terminal.d);
 box(141, -170.8, 1.8, 3.6); // escada do avião
 // Objetos de cena (palanques, mesas, máquinas…)

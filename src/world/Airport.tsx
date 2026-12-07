@@ -49,8 +49,8 @@ function Stairs() {
         </group>
       ))}
       {/* plataforma do topo e caminhão da escada */}
-      <mesh position={[x0 - 0.05, y0 - 0.06, 0]}>
-        <boxGeometry args={[0.5, 0.1, 1.4]} />
+      <mesh position={[x0 - 0.2, y0 - 0.06, 0]}>
+        <boxGeometry args={[0.9, 0.1, 1.4]} />
         <meshStandardMaterial color="#cfcfcf" />
       </mesh>
       <mesh position={[x1 - 0.4, 0.35, 1.3]} castShadow>
@@ -61,9 +61,221 @@ function Stairs() {
   );
 }
 
-/** Nariz aponta para +z local; lado direito (+x local) tem a porta. Piso da porta ≈ 2,35. */
+// ---- Geometria do avião: fuselagem por perfil (torno), asas/deriva extrudadas
+type Prof = [number, number][]; // [z, raio]
+const FUS: Prof = [
+  [-19.3, 0], [-19.2, 0.3], [-18.6, 0.55], [-17.5, 0.85], [-16, 1.2], [-14.5, 1.55], [-13, 1.82], [-11.5, 1.97], [-10.5, 2],
+  [10.5, 2], [11.8, 1.95], [12.8, 1.82], [13.7, 1.6], [14.5, 1.25], [15.1, 0.85], [15.5, 0.45], [15.68, 0],
+];
+function fusR(z: number) {
+  if (z <= FUS[0][0]) return 0;
+  for (let i = 1; i < FUS.length; i++) {
+    const [z1, r1] = FUS[i];
+    const [z0, r0] = FUS[i - 1];
+    if (z <= z1) return r0 + ((r1 - r0) * (z - z0)) / (z1 - z0 || 1);
+  }
+  return 0;
+}
+/** Cauda levemente erguida: desloca o eixo da fuselagem para cima atrás de z = −10. */
+function rise(z: number) {
+  const t = Math.max(0, Math.min(1, (-10 - z) / 9));
+  return 0.9 * Math.pow(t, 1.6);
+}
+function bend(g: THREE.BufferGeometry) {
+  const p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + rise(p.getZ(i)));
+  p.needsUpdate = true;
+  g.computeVertexNormals();
+  return g;
+}
+/** Casca da fuselagem entre z0 e z1, num setor angular (phi) — usada para pintura, janelas e porta. */
+function shell(z0: number, z1: number, n: number, off = 0, phiStart = 0, phiLen = Math.PI * 2, segs = 40, uniform = false) {
+  const pts: THREE.Vector2[] = [];
+  const zs = uniform ? Array.from({ length: n + 1 }, (_, i) => z0 + ((z1 - z0) * i) / n) : [z0, ...FUS.map((p) => p[0]).filter((z) => z > z0 && z < z1), z1];
+  for (const z of zs) pts.push(new THREE.Vector2(Math.max(0.001, fusR(z) + off), z));
+  const g = new THREE.LatheGeometry(pts, segs, phiStart, phiLen);
+  g.rotateX(Math.PI / 2);
+  return bend(g);
+}
+/** Ângulo phi (da casca) para um ponto do lado ±x a uma altura h acima do eixo. */
+const phiAt = (h: number, side: 1 | -1, r = 2) => (side > 0 ? Math.acos(-h / r) : Math.PI * 2 - Math.acos(-h / r));
+function extrude(pts: [number, number][], depth: number, bevel = 0.05) {
+  const s = new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b)));
+  return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 4 });
+}
+/** Superfície no plano (envergadura s, corda z), com espessura para baixo. */
+function surface(pts: [number, number][], t: number) {
+  const g = extrude(pts, t, 0.05);
+  g.rotateX(Math.PI / 2);
+  return g;
+}
+/** Superfície vertical no plano (z, altura), centrada em x = 0. */
+function vertical(pts: [number, number][], t: number) {
+  const g = extrude(pts, t, 0.05);
+  g.rotateY(-Math.PI / 2);
+  g.translate(t / 2, 0, 0);
+  return g;
+}
+function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d')!);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+function rrect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
+const WING: [number, number][] = [[1.4, 3.6], [13.2, -2.5], [13.2, -3.8], [6, -2.4], [1.4, -2.4]];
+const STAB: [number, number][] = [[0.3, -14.4], [6.3, -17.5], [6.3, -18.6], [0.3, -17.9]];
+const FIN: [number, number][] = [[-12.3, 0], [-19.0, 0], [-19.7, 5.6], [-17.7, 5.6]];
+const WINGLET: [number, number][] = [[-2.5, 0], [-3.8, 0], [-4.4, 1.5], [-3.8, 1.5]];
+
+let partsCache: ReturnType<typeof buildParts> | null = null;
+function usePlaneParts() {
+  return (partsCache ??= buildParts());
+}
+function buildParts() {
+  return (() => {
+    const winTex = canvasTex(64, 64, (g) => {
+      g.clearRect(0, 0, 64, 64);
+      g.fillStyle = '#16212d';
+      rrect(g, 12, 18, 40, 28, 12);
+      g.fill();
+    });
+    winTex.wrapT = THREE.RepeatWrapping;
+    const shieldTex = canvasTex(256, 32, (g) => {
+      g.fillStyle = '#121c27';
+      g.fillRect(0, 0, 256, 32);
+      g.fillStyle = '#f4f4f2';
+      [0.2, 0.4, 0.6, 0.8].forEach((k) => g.fillRect(256 * k - 3, 0, 6, 32));
+      g.fillRect(0, 0, 256, 5);
+      g.fillRect(0, 27, 256, 5);
+    });
+    const nameTex = canvasTex(96, 1024, (g) => {
+      g.clearRect(0, 0, 96, 1024);
+      g.save();
+      g.translate(48, 512);
+      g.rotate(Math.PI / 2);
+      g.fillStyle = '#1f2a44';
+      g.font = '900 60px Arial Black, Arial, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('REPÚBLICA FICTÍCIA DO BRASIL', 0, 0, 980);
+      g.restore();
+    });
+    const flagTex = canvasTex(140, 98, (g) => {
+      g.fillStyle = '#1f9d55';
+      g.fillRect(0, 0, 140, 98);
+      g.fillStyle = '#f2c230';
+      g.beginPath();
+      g.moveTo(70, 10);
+      g.lineTo(130, 49);
+      g.lineTo(70, 88);
+      g.lineTo(10, 49);
+      g.fill();
+      g.fillStyle = '#1d3d8f';
+      g.beginPath();
+      g.arc(70, 49, 21, 0, Math.PI * 2);
+      g.fill();
+    });
+    const side = (h: number, H: number, s: 1 | -1) => [phiAt(h, s) - H / 2 / 2, H / 2] as const;
+    const winPhiR = side(0.55, 0.34, 1);
+    const winPhiL = side(0.55, 0.34, -1);
+    const mkWin = (z0: number, z1: number, ph: readonly [number, number]) => {
+      const g = shell(z0, z1, 8, 0.012, ph[0], ph[1], 3, true);
+      const t = winTex.clone();
+      t.repeat.set(1, Math.round((z1 - z0) / 0.92));
+      t.needsUpdate = true;
+      return { g, t };
+    };
+    return {
+      body: shell(-19.3, 15.68, 0),
+      stripes: [
+        { g: shell(-17, 14.2, 0, 0.008, ...side(-0.35, 0.36, 1)), c: '#1f9d55' },
+        { g: shell(-17, 14.2, 0, 0.008, ...side(-0.35, 0.36, -1)), c: '#1f9d55' },
+        { g: shell(-16.5, 13.6, 0, 0.008, ...side(-0.68, 0.16, 1)), c: '#f2c230' },
+        { g: shell(-16.5, 13.6, 0, 0.008, ...side(-0.68, 0.16, -1)), c: '#f2c230' },
+      ],
+      windows: [mkWin(-10.4, 7.5, winPhiR), mkWin(9.3, 11.1, winPhiR), mkWin(-10.4, 11.1, winPhiL)],
+      shield: { g: shell(13.15, 14.35, 6, 0.012, Math.PI - 0.95, 1.9, 16, true), t: shieldTex },
+      name: { g: shell(-6.5, 4.5, 10, 0.01, ...side(1.25, 0.5, 1), 4, true), t: nameTex },
+      door: shell(7.95, 9.05, 4, 0.01, ...side(-0.05, 1.9, 1), 6, true),
+      doorFrame: shell(7.85, 9.15, 4, 0.006, ...side(-0.05, 2.1, 1), 6, true),
+      wingR: surface(WING, 0.32),
+      wingL: surface(WING.map(([s, c]) => [-s, c]), 0.32),
+      stabR: surface(STAB, 0.2),
+      stabL: surface(STAB.map(([s, c]) => [-s, c]), 0.2),
+      fin: vertical(FIN, 0.3),
+      winglet: vertical(WINGLET, 0.14),
+      nacelle: (() => {
+        const pts = [[0.001, -2.35], [0.28, -2.25], [0.46, -1.8], [0.62, -1.6], [0.78, -0.6], [0.8, 0.8], [0.76, 1.6], [0.66, 1.78]].map(([r, z]) => new THREE.Vector2(r, z));
+        const g = new THREE.LatheGeometry(pts, 24);
+        g.rotateX(Math.PI / 2);
+        return g;
+      })(),
+      flagTex,
+    };
+  })();
+}
+
+function Engine({ x }: { x: number }) {
+  const parts = usePlaneParts();
+  return (
+    <group position={[x, -2.24, 1.8]}>
+      <mesh geometry={parts.nacelle} castShadow>
+        <meshStandardMaterial color="#b7bec6" metalness={0.55} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, 0, 1.7]}>
+        <circleGeometry args={[0.67, 24]} />
+        <meshStandardMaterial color="#1a1d21" />
+      </mesh>
+      <mesh position={[0, 0, 1.6]} rotation={[Math.PI / 2, 0, 0]}>
+        <coneGeometry args={[0.22, 0.5, 16]} />
+        <meshStandardMaterial color="#d9dde1" metalness={0.6} />
+      </mesh>
+      {/* pilone */}
+      <mesh position={[0, 0.95, 0.2]}>
+        <boxGeometry args={[0.22, 0.7, 2.8]} />
+        <meshStandardMaterial color="#e4e6e8" />
+      </mesh>
+    </group>
+  );
+}
+
+function Gear({ x, z, wheelR, y0, pairs }: { x: number; z: number; wheelR: number; y0: number; pairs: number[] }) {
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position={[0, (y0 + wheelR) / 2, 0]}>
+        <cylinderGeometry args={[0.1, 0.1, y0 - wheelR, 8]} />
+        <meshStandardMaterial color="#8b9198" metalness={0.6} />
+      </mesh>
+      {pairs.map((dz) =>
+        [-0.3, 0.3].map((dx) => (
+          <mesh key={`${dz}${dx}`} position={[dx, wheelR, dz]} rotation={[0, 0, Math.PI / 2]} castShadow>
+            <cylinderGeometry args={[wheelR, wheelR, 0.32, 16]} />
+            <meshStandardMaterial color="#141414" roughness={0.9} />
+          </mesh>
+        )),
+      )}
+    </group>
+  );
+}
+
+/** Nariz aponta para +z local; lado direito (+x local) tem a porta. Piso da porta ≈ 2,2. */
 const Plane = forwardRef<THREE.Group, { animate?: boolean }>(function Plane({ animate }, ref) {
-  const livery = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f4f4f2', metalness: 0.25, roughness: 0.35 }), []);
+  const livery = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f4f4f2', metalness: 0.2, roughness: 0.35 }), []);
+  const parts = usePlaneParts();
   const stairs = useRef<THREE.Group>(null);
   const doorMat = useRef<THREE.MeshStandardMaterial>(null);
   useFrame(() => {
@@ -72,99 +284,69 @@ const Plane = forwardRef<THREE.Group, { animate?: boolean }>(function Plane({ an
       stairs.current.visible = k > 0.01;
       stairs.current.position.x = (1 - k) * 4;
     }
-    if (doorMat.current) doorMat.current.color.set(!animate || runtime.introT > 11.6 ? '#0d0d0d' : '#d9d9d6');
+    if (doorMat.current) doorMat.current.color.set(!animate || runtime.introT > 11.6 ? '#141414' : '#e6e6e3');
   });
   return (
     <group ref={ref}>
-      {/* fuselagem */}
       <group position={[0, 3.2, 0]}>
-        <mesh rotation={[Math.PI / 2, 0, 0]} castShadow material={livery}>
-          <cylinderGeometry args={[2, 2, 24, 24]} />
+        <mesh geometry={parts.body} material={livery} castShadow receiveShadow />
+        {parts.stripes.map((s, i) => (
+          <mesh key={i} geometry={s.g}>
+            <meshStandardMaterial color={s.c} roughness={0.4} polygonOffset polygonOffsetFactor={-1} />
+          </mesh>
+        ))}
+        {parts.windows.map((w, i) => (
+          <mesh key={i} geometry={w.g}>
+            <meshStandardMaterial map={w.t} transparent alphaTest={0.4} roughness={0.2} polygonOffset polygonOffsetFactor={-2} />
+          </mesh>
+        ))}
+        <mesh geometry={parts.shield.g}>
+          <meshStandardMaterial map={parts.shield.t} roughness={0.15} metalness={0.3} polygonOffset polygonOffsetFactor={-2} />
         </mesh>
-        <mesh position={[0, 0, 12]} scale={[1, 1, 1.5]} castShadow material={livery}>
-          <sphereGeometry args={[2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <mesh geometry={parts.name.g}>
+          <meshStandardMaterial map={parts.name.t} transparent alphaTest={0.3} polygonOffset polygonOffsetFactor={-2} />
         </mesh>
-        {/* para-brisa */}
-        <mesh position={[0, 0.75, 13.6]} rotation={[-0.75, 0, 0]}>
-          <boxGeometry args={[1.9, 0.45, 0.9]} />
-          <meshStandardMaterial color="#1b2a3a" metalness={0.7} roughness={0.15} />
+        <mesh geometry={parts.doorFrame}>
+          <meshStandardMaterial color="#b9bfc5" polygonOffset polygonOffsetFactor={-1} />
         </mesh>
-        {/* cauda afunilada e levemente erguida */}
-        <mesh position={[0, 0.3, -15.05]} rotation={[-Math.PI / 2 - 0.08, 0, 0]} castShadow material={livery}>
-          <cylinderGeometry args={[0.55, 2, 6.6, 24]} />
+        <mesh geometry={parts.door}>
+          <meshStandardMaterial ref={doorMat} color="#141414" polygonOffset polygonOffsetFactor={-3} />
         </mesh>
-        {/* janelas e faixas */}
-        {[-1, 1].map((sx) => (
-          <group key={sx} rotation={[0, (sx * Math.PI) / 2, 0]}>
-            <mesh position={[0, 0.55, sx * 2.005]} rotation={[0, sx > 0 ? 0 : Math.PI, 0]}>
-              <planeGeometry args={[21, 0.32]} />
-              <meshStandardMaterial color="#1b2a3a" />
-            </mesh>
-            <mesh position={[0, -0.35, sx * 2.005]} rotation={[0, sx > 0 ? 0 : Math.PI, 0]}>
-              <planeGeometry args={[24, 0.34]} />
-              <meshStandardMaterial color="#1f9d55" />
-            </mesh>
-            <mesh position={[0, -0.66, sx * 2.005]} rotation={[0, sx > 0 ? 0 : Math.PI, 0]}>
-              <planeGeometry args={[24, 0.18]} />
-              <meshStandardMaterial color="#f2c230" />
+        {/* carenagem da barriga (junção das asas) */}
+        <mesh position={[0, -1.3, 0.3]} scale={[1.85, 0.72, 5.6]} material={livery}>
+          <sphereGeometry args={[1, 20, 12]} />
+        </mesh>
+        {/* asas com diedro e winglets */}
+        {([1, -1] as const).map((sx) => (
+          <group key={sx} position={[0, -1.15, 0]} rotation={[0, 0, sx * 0.07]}>
+            <mesh geometry={sx > 0 ? parts.wingR : parts.wingL} material={livery} castShadow receiveShadow />
+            <mesh geometry={parts.winglet} position={[sx * 13.15, -0.1, 0]} rotation={[0, 0, -sx * 0.25]} material={livery} castShadow />
+            <mesh position={[sx * 13.25, 0.05, -3.4]}>
+              <sphereGeometry args={[0.08, 8, 6]} />
+              <meshBasicMaterial color={sx > 0 ? '#22c55e' : '#ef4444'} />
             </mesh>
           </group>
         ))}
-        <Sign lines={['REPÚBLICA FICTÍCIA DO BRASIL']} w={11} h={0.8} pos={[2.01, 1.25, -2]} rot={Math.PI / 2} bg="#f4f4f2" fg="#1f2a44" emissive={0.05} res={[1024, 80]} />
-        {/* porta */}
-        <mesh position={[2.01, -0.05, 8.5]} rotation={[0, Math.PI / 2, 0]}>
-          <planeGeometry args={[1.1, 1.9]} />
-          <meshStandardMaterial ref={doorMat} color="#0d0d0d" side={THREE.DoubleSide} />
-        </mesh>
-        {/* deriva (leme vertical) presa na cauda */}
-        <mesh position={[0, 2.9, -16.2]} rotation={[-0.5, 0, 0]} castShadow material={livery}>
-          <boxGeometry args={[0.28, 4.6, 3]} />
-        </mesh>
-        <mesh position={[0, 3.3, -16.45]} rotation={[-0.5, 0, 0]}>
-          <boxGeometry args={[0.3, 1.2, 3]} />
-          <meshStandardMaterial color="#1f9d55" />
-        </mesh>
-        {/* estabilizadores horizontais */}
-        {[-1, 1].map((sx) => (
-          <mesh key={sx} position={[sx * 2.3, 0.75, -16.6]} rotation={[0, sx * 0.4, 0]} castShadow material={livery}>
-            <boxGeometry args={[4.4, 0.18, 1.8]} />
+        <Engine x={5.25} />
+        <Engine x={-5.25} />
+        {/* empenagem */}
+        <mesh geometry={parts.fin} position={[0, 1.1, 0]} material={livery} castShadow />
+        {[1, -1].map((sx) => (
+          <mesh key={sx} position={[sx * 0.2, 4.3, -17.3]} rotation={[0, sx * (Math.PI / 2), 0]}>
+            <planeGeometry args={[2.4, 1.68]} />
+            <meshStandardMaterial map={parts.flagTex} />
           </mesh>
         ))}
-        {/* asas baixas, enflechadas */}
-        {[-1, 1].map((sx) => (
-          <group key={sx}>
-            <mesh position={[sx * 6.6, -1.15, 0.3]} rotation={[0, sx * 0.38, sx * -0.05]} castShadow material={livery}>
-              <boxGeometry args={[10.5, 0.3, 3.6]} />
-            </mesh>
-            {/* motor sob a asa */}
-            <mesh position={[sx * 5.2, -2.05, 2.6]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-              <cylinderGeometry args={[0.7, 0.62, 3, 16]} />
-              <meshStandardMaterial color="#9aa3ad" metalness={0.6} roughness={0.3} />
-            </mesh>
-            <mesh position={[sx * 5.2, -1.5, 2.2]}>
-              <boxGeometry args={[0.2, 0.7, 1.6]} />
-              <meshStandardMaterial color="#9aa3ad" />
-            </mesh>
+        {([1, -1] as const).map((sx) => (
+          <group key={sx} position={[0, 0.55, 0]} rotation={[0, 0, sx * 0.1]}>
+            <mesh geometry={sx > 0 ? parts.stabR : parts.stabL} material={livery} castShadow />
           </group>
         ))}
       </group>
       {/* trem de pouso */}
-      {[
-        [0, 10, 0.5],
-        [-2.2, -0.6, 0.6],
-        [2.2, -0.6, 0.6],
-      ].map(([gx, gz, r], i) => (
-        <group key={i}>
-          <mesh position={[gx, 1.3, gz]}>
-            <boxGeometry args={[0.15, 1.6, 0.15]} />
-            <meshStandardMaterial color="#666" />
-          </mesh>
-          <mesh position={[gx, r, gz]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[r, r, 0.45, 14]} />
-            <meshStandardMaterial color="#111" />
-          </mesh>
-        </group>
-      ))}
+      <Gear x={0} z={12.2} wheelR={0.42} y0={1.45} pairs={[0]} />
+      <Gear x={2.7} z={-0.8} wheelR={0.55} y0={2} pairs={[-0.55, 0.55]} />
+      <Gear x={-2.7} z={-0.8} wheelR={0.55} y0={2} pairs={[-0.55, 0.55]} />
       {/* escada encostada na porta */}
       <group position={[0, 0, 8.5]}>
         <group ref={stairs}>

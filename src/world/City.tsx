@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { health } from '../economy/model';
 import { useGame } from '../game/store';
-import { textTexture, windowTexture } from '../game/textures';
+import { decayTexture, graffitiTexture, tarpTexture, textTexture, windowTexture } from '../game/textures';
 import { BUILDINGS, COLLIDERS, ROADS, type Bld } from './layout';
 import { useStaticObstacles } from './useObstacles';
 
@@ -89,7 +89,7 @@ function BuildingMesh({ b, h }: { b: Bld; h: number }) {
     return t;
   }, [b]);
   const sign = useMemo(() => (b.label ? textTexture('min', b.label.length > 30 ? splitLabel(b.label) : [b.label], { w: 1024, h: 192, bg: '#1b4d3e', fg: '#f6f1dc', border: '#e3b23c' }) : null), [b.label]);
-  const color = damaged ? mix(b.color, '#3a332c', 0.45) : b.color;
+  const color = damaged ? mix(b.color, '#6b5f52', 0.22) : b.color;
   const signPos = useMemo((): { p: [number, number, number]; r: number } | null => {
     if (!b.face) return null;
     const y = b.kind === 'ministry' ? b.h - 3 : b.h - 1.6;
@@ -114,7 +114,7 @@ function BuildingMesh({ b, h }: { b: Bld; h: number }) {
         <>
           <mesh position={[b.x, b.h + 1.6, b.z]} rotation={[0, Math.PI / 4, 0]} castShadow>
             <coneGeometry args={[b.w * 0.78, 3.2, 4]} />
-            <meshStandardMaterial color={damaged ? '#4a3b33' : b.roof ?? '#8a3b2a'} />
+            <meshStandardMaterial color={damaged ? '#6e5547' : b.roof ?? '#8a3b2a'} />
           </mesh>
           <mesh position={[b.x, 1.1, b.z + b.d / 2 + 0.02]}>
             <planeGeometry args={[1.3, 2.2]} />
@@ -122,14 +122,14 @@ function BuildingMesh({ b, h }: { b: Bld; h: number }) {
           </mesh>
           <mesh position={[b.x + 2.8, 2.6, b.z + b.d / 2 + 0.02]}>
             <planeGeometry args={[1.6, 1.2]} />
-            <meshStandardMaterial color={damaged ? '#222' : '#a9c7d8'} />
+            <meshStandardMaterial color={damaged ? '#8a6a45' : '#a9c7d8'} />
           </mesh>
         </>
       )}
       {b.kind === 'ministry' && (
         <mesh position={[b.x, b.h + 0.4, b.z]} castShadow>
           <boxGeometry args={[b.w + 0.6, 0.8, b.d + 0.6]} />
-          <meshStandardMaterial color={damaged ? '#3b342e' : '#bfb9ab'} />
+          <meshStandardMaterial color={damaged ? '#9a9284' : '#bfb9ab'} />
         </mesh>
       )}
       {b.kind === 'warehouse' && (
@@ -138,21 +138,12 @@ function BuildingMesh({ b, h }: { b: Bld; h: number }) {
           <meshStandardMaterial color={damaged ? '#6b4b36' : '#8e8a84'} />
         </mesh>
       )}
-      {damaged && (
-        <>
-          {/* parte superior queimada */}
-          <mesh position={[b.x + b.w * 0.2, b.h * 0.82, b.z]}>
-            <boxGeometry args={[b.w * 0.62, b.h * 0.3, b.d + 0.06]} />
-            <meshStandardMaterial color="#1d1a18" roughness={1} />
-          </mesh>
-          {/* entulho */}
-          {[0, 1, 2, 3].map((i) => (
-            <mesh key={i} position={[b.x - b.w / 2 - 1.2 + (i % 2) * 1.4, 0.35 + (i > 1 ? 0.3 : 0), b.z + (i - 1.5) * 1.6]} rotation={[i, i * 0.7, 0]} castShadow>
-              <boxGeometry args={[1.2, 0.7, 1]} />
-              <meshStandardMaterial color="#6c645c" />
-            </mesh>
-          ))}
-        </>
+      {damaged && <Decay b={b} />}
+      {sign && signPos && b.kind === 'ministry' && (
+        <mesh position={[2 * b.x - signPos.p[0], signPos.p[1], signPos.p[2]]} rotation={[0, -signPos.r, 0]}>
+          <planeGeometry args={[Math.min(b.d, 12) - 0.6, 2.2]} />
+          <meshStandardMaterial map={sign} emissive="#ffffff" emissiveMap={sign} emissiveIntensity={0.25} />
+        </mesh>
       )}
       {sign && signPos && (
         <mesh position={signPos.p} rotation={[0, signPos.r, 0]}>
@@ -160,6 +151,88 @@ function BuildingMesh({ b, h }: { b: Bld; h: number }) {
           <meshStandardMaterial map={sign} emissive="#ffffff" emissiveMap={sign} emissiveIntensity={0.25} />
         </mesh>
       )}
+    </group>
+  );
+}
+
+type Face = 'x+' | 'x-' | 'z+' | 'z-';
+/** Posição/rotação/largura de uma face do prédio (para decalques coplanares). */
+function faceFrame(b: Bld, f: Face, off: number) {
+  switch (f) {
+    case 'x+':
+      return { p: [b.x + b.w / 2 + off, b.z] as const, r: Math.PI / 2, w: b.d, ax: 'z' as const, s: 1 };
+    case 'x-':
+      return { p: [b.x - b.w / 2 - off, b.z] as const, r: -Math.PI / 2, w: b.d, ax: 'z' as const, s: -1 };
+    case 'z+':
+      return { p: [b.x, b.z + b.d / 2 + off] as const, r: 0, w: b.w, ax: 'x' as const, s: 1 };
+    default:
+      return { p: [b.x, b.z - b.d / 2 - off] as const, r: Math.PI, w: b.w, ax: 'x' as const, s: -1 };
+  }
+}
+
+/** Abandono visível sem "borrões": infiltração, reboco caído, pichação, lona e andaime de obra parada. */
+function Decay({ b }: { b: Bld }) {
+  const variant = useMemo(() => [...b.id].reduce((a, ch) => a + ch.charCodeAt(0), 0), [b.id]);
+  const faces: Face[] = ['x+', 'x-', 'z+', 'z-'];
+  const main: Face = (b.face as Face) ?? 'z+';
+  const big = b.kind === 'ministry' || b.kind === 'office';
+  const tarp = big ? faceFrame(b, main, 0.9) : null;
+  return (
+    <group>
+      {faces.map((f, i) => {
+        const fr = faceFrame(b, f, 0.04);
+        return (
+          <mesh key={f} position={[fr.p[0], b.h / 2, fr.p[1]]} rotation={[0, fr.r, 0]}>
+            <planeGeometry args={[fr.w, b.h]} />
+            <meshStandardMaterial map={decayTexture(variant + i)} transparent depthWrite={false} roughness={1} polygonOffset polygonOffsetFactor={-2} />
+          </mesh>
+        );
+      })}
+      {(() => {
+        const fr = faceFrame(b, main, 0.06);
+        const gw = Math.min(5, fr.w * 0.6);
+        return (
+          <mesh position={[fr.p[0], 1.5, fr.p[1]]} rotation={[0, fr.r, 0]}>
+            <planeGeometry args={[gw, gw / 4]} />
+            <meshStandardMaterial map={graffitiTexture(variant)} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-3} />
+          </mesh>
+        );
+      })()}
+      {tarp && (
+        <group position={[tarp.p[0], 0, tarp.p[1]]} rotation={[0, tarp.r, 0]}>
+          {/* lona azul pendurada no andaime */}
+          <mesh position={[-tarp.w * 0.18, b.h * 0.47, 0.05]} rotation={[0.04, 0, 0]}>
+            <planeGeometry args={[tarp.w * 0.5, b.h * 0.34]} />
+            <meshStandardMaterial map={tarpTexture()} side={THREE.DoubleSide} roughness={0.8} />
+          </mesh>
+          {/* andaime: montantes e travessas */}
+          {[-0.45, -0.18, 0.09].map((k) => (
+            <mesh key={k} position={[tarp.w * k, b.h * 0.36, -0.15]}>
+              <boxGeometry args={[0.12, b.h * 0.72, 0.12]} />
+              <meshStandardMaterial color="#8d939a" metalness={0.5} />
+            </mesh>
+          ))}
+          {[0.2, 0.4, 0.6, 0.7].map((k) => (
+            <mesh key={k} position={[-tarp.w * 0.18, b.h * k, -0.15]}>
+              <boxGeometry args={[tarp.w * 0.56, 0.1, 0.1]} />
+              <meshStandardMaterial color="#8d939a" metalness={0.5} />
+            </mesh>
+          ))}
+          {[0.2, 0.4].map((k) => (
+            <mesh key={k} position={[-tarp.w * 0.18, b.h * k + 0.06, -0.5]}>
+              <boxGeometry args={[tarp.w * 0.56, 0.06, 0.8]} />
+              <meshStandardMaterial color="#9b7b52" />
+            </mesh>
+          ))}
+        </group>
+      )}
+      {/* entulho */}
+      {[0, 1, 2].map((i) => (
+        <mesh key={i} position={[b.x - b.w / 2 - 1.2 + (i % 2) * 1.2, 0.3, b.z + (i - 1) * 1.6]} rotation={[0, i * 0.7, 0]} castShadow>
+          <boxGeometry args={[1.1, 0.6, 0.9]} />
+          <meshStandardMaterial color={i === 1 ? '#b8afa3' : '#9c9389'} />
+        </mesh>
+      ))}
     </group>
   );
 }

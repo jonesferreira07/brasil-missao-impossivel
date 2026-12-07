@@ -29,7 +29,7 @@ interface SignProps {
 }
 
 /** Placa com moldura e suporte — nunca flutua solta no ar. */
-function Sign({ lines, w, h, pos, rot = 0, bg = '#123b2c', fg = '#f7f1da', border, emissive = 0.3, res = [1024, 256], mount = 'flush', hangTo = 9, frame = '#2b2d31' }: SignProps) {
+function Sign({ lines, w, h, pos, rot = 0, bg = '#123b2c', fg = '#f7f1da', border, emissive = 0.3, res = [1024, 256], mount = 'flush', hangTo = 9, frame = '#8a9097' }: SignProps) {
   const t = useMemo(() => textTexture('sign', lines, { w: res[0], h: res[1], bg, fg, border }), [lines.join('|'), bg, fg, border]);
   const poleH = pos[1] - h / 2;
   const wireH = hangTo - (pos[1] + h / 2);
@@ -203,15 +203,15 @@ function Cofre() {
     <group position={[x, 0, z]} rotation={[0, -Math.PI / 2, 0]}>
       <mesh position={[0, 1.4, 0]} castShadow>
         <boxGeometry args={[2.6, 2.8, 2]} />
-        <meshStandardMaterial color="#5b6168" metalness={0.7} roughness={0.35} />
+        <meshStandardMaterial color="#8a929a" metalness={0.25} roughness={0.45} />
       </mesh>
       <mesh position={[0, 1.4, 1.01]}>
         <planeGeometry args={[2.1, 2.3]} />
-        <meshStandardMaterial color="#0b0b0b" />
+        <meshStandardMaterial color="#4a4f55" />
       </mesh>
       <mesh position={[-1.6, 1.4, 1.6]} rotation={[0, -1.1, 0]} castShadow>
         <boxGeometry args={[2.1, 2.3, 0.25]} />
-        <meshStandardMaterial color="#6e757d" metalness={0.7} roughness={0.3} />
+        <meshStandardMaterial color="#6e757d" metalness={0.25} roughness={0.3} />
       </mesh>
       <Sign lines={['COFRE DO TESOURO', 'conteúdo: 1 traça']} w={2.6} h={0.7} pos={[0, 3.25, 0.9]} bg="#222" fg="#e9e9e9" emissive={0.4} mount="posts" />
     </group>

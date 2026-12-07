@@ -78,3 +78,139 @@ export function windowTexture(): THREE.CanvasTexture {
   winTex = t;
   return t;
 }
+
+const decayCache = new Map<number, THREE.CanvasTexture>();
+/**
+ * Textura transparente de abandono para fachadas: manchas de infiltração, reboco descascado,
+ * rachaduras e pichações — no lugar dos antigos blocos pretos de "queimado".
+ */
+export function decayTexture(variant: number): THREE.CanvasTexture {
+  const v = variant % 3;
+  const hit = decayCache.get(v);
+  if (hit) return hit;
+  const W = 512;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = W;
+  const g = c.getContext('2d')!;
+  let seed = 11 + v * 97;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  g.clearRect(0, 0, W, W);
+  // escorridos de infiltração (descem a partir do topo e de janelas)
+  for (let i = 0; i < 16; i++) {
+    const x = rnd() * W;
+    const y = rnd() * W * 0.6;
+    const len = 60 + rnd() * 220;
+    const w = 6 + rnd() * 22;
+    const grd = g.createLinearGradient(0, y, 0, y + len);
+    grd.addColorStop(0, 'rgba(92,74,52,0.42)');
+    grd.addColorStop(1, 'rgba(92,74,52,0)');
+    g.fillStyle = grd;
+    g.fillRect(x, y, w, len);
+  }
+  // reboco descascado (manchas claras irregulares com borda)
+  for (let i = 0; i < 7; i++) {
+    const cx = rnd() * W;
+    const cy = W * 0.25 + rnd() * W * 0.7;
+    const r = 10 + rnd() * 22;
+    g.beginPath();
+    for (let a = 0; a <= 12; a++) {
+      const ang = (a / 12) * Math.PI * 2;
+      const rr = r * (0.6 + rnd() * 0.5);
+      const px = cx + Math.cos(ang) * rr * 1.4;
+      const py = cy + Math.sin(ang) * rr;
+      if (a === 0) g.moveTo(px, py);
+      else g.lineTo(px, py);
+    }
+    g.closePath();
+    g.fillStyle = 'rgba(205,190,165,0.7)';
+    g.fill();
+    g.strokeStyle = 'rgba(140,120,96,0.5)';
+    g.lineWidth = 2;
+    g.stroke();
+  }
+  // rachaduras
+  g.strokeStyle = 'rgba(55,48,42,0.7)';
+  for (let i = 0; i < 5; i++) {
+    let x = rnd() * W;
+    let y = rnd() * W;
+    g.lineWidth = 1.5 + rnd() * 1.5;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let k = 0; k < 7; k++) {
+      x += (rnd() - 0.5) * 40;
+      y += 12 + rnd() * 26;
+      g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  decayCache.set(v, t);
+  return t;
+}
+
+let tarpTex: THREE.CanvasTexture | null = null;
+/** Lona azul de obra com dobras e o aviso de obra parada. */
+export function tarpTexture(): THREE.CanvasTexture {
+  if (tarpTex) return tarpTex;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#2b6cb0';
+  g.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 32) {
+    const grd = g.createLinearGradient(x, 0, x + 32, 0);
+    grd.addColorStop(0, 'rgba(0,0,0,0.18)');
+    grd.addColorStop(0.5, 'rgba(255,255,255,0.10)');
+    grd.addColorStop(1, 'rgba(0,0,0,0.18)');
+    g.fillStyle = grd;
+    g.fillRect(x, 0, 32, 256);
+  }
+  g.fillStyle = '#f2c230';
+  g.fillRect(28, 96, 200, 64);
+  g.fillStyle = '#1b1b1b';
+  g.font = '900 26px Arial Black, Arial, sans-serif';
+  g.textAlign = 'center';
+  g.fillText('OBRA PARADA', 128, 124);
+  g.font = '700 17px Arial, sans-serif';
+  g.fillText('previsão: em breve', 128, 148);
+  tarpTex = new THREE.CanvasTexture(c);
+  tarpTex.colorSpace = THREE.SRGBColorSpace;
+  return tarpTex;
+}
+
+const grafCache = new Map<number, THREE.CanvasTexture>();
+const TAGS: [string, string][] = [
+  ['CADÊ MEU IMPOSTO?', '#e63946'],
+  ['OBRA PARADA', '#2563eb'],
+  ['VOLTO LOGO (2014)', '#16a34a'],
+  ['MANUTENÇÃO: NUNCA', '#9333ea'],
+];
+/** Pichação (fundo transparente), aplicada perto do chão em tamanho fixo. */
+export function graffitiTexture(variant: number): THREE.CanvasTexture {
+  const v = variant % TAGS.length;
+  const hit = grafCache.get(v);
+  if (hit) return hit;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  const [txt, col] = TAGS[v];
+  g.translate(256, 70);
+  g.rotate(-0.05);
+  g.font = 'italic 900 54px Arial Black, Arial, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineWidth = 8;
+  g.strokeStyle = 'rgba(25,25,25,0.6)';
+  g.strokeText(txt, 0, 0, 480);
+  g.fillStyle = col;
+  g.fillText(txt, 0, 0, 480);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  grafCache.set(v, t);
+  return t;
+}
