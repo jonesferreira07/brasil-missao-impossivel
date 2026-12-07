@@ -588,14 +588,14 @@ function Realidade() {
   return (
     <group>
       {/* esgoto a céu aberto */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-120, 0.04, 199]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-120, 0.04, 199]} renderOrder={-5}>
         <planeGeometry args={[160, 3]} />
-        <meshStandardMaterial color="#4b4a2a" roughness={0.3} metalness={0.2} />
+        <meshStandardMaterial color="#4b4a2a" roughness={0.3} metalness={0.2} depthWrite={false} />
       </mesh>
       {[-1, 1].map((s) => (
-        <mesh key={s} rotation={[-Math.PI / 2, 0, 0]} position={[-120, 0.035, 199 + s * 2]}>
+        <mesh key={s} rotation={[-Math.PI / 2, 0, 0]} position={[-120, 0.035, 199 + s * 2]} renderOrder={-6}>
           <planeGeometry args={[160, 1.2]} />
-          <meshStandardMaterial color="#6b5b3e" />
+          <meshStandardMaterial color="#6b5b3e" depthWrite={false} />
         </mesh>
       ))}
       <Sign lines={['OBRA DE SANEAMENTO', 'Início: 2009 · Previsão: em breve', 'Valor gasto até agora: R$ 48 milhões']} w={5} h={1.8} pos={[P.placaObra[0], 2.4, P.placaObra[1] - 1.5]} rot={0} bg="#f2c230" fg="#14213d" emissive={0.2} mount="posts" res={[1024, 360]} />

@@ -27,7 +27,7 @@ export default function App() {
   return (
     <div className="app">
       <div className="canvas-wrap" ref={wrap}>
-        <Canvas shadows={!IS_MOBILE} dpr={IS_MOBILE ? [1, 1.25] : [1, 1.5]} camera={{ fov: 60, near: 0.3, far: 1200, position: [120, 60, 60] }} gl={{ antialias: !IS_MOBILE, powerPreference: 'high-performance' }}>
+        <Canvas shadows={!IS_MOBILE} dpr={IS_MOBILE ? [1, 1.25] : [1, 1.5]} camera={{ fov: 60, near: 0.5, far: 1200, position: [120, 60, 60] }} gl={{ antialias: !IS_MOBILE, powerPreference: 'high-performance' }}>
           <Scene />
         </Canvas>
       </div>

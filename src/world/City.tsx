@@ -14,14 +14,14 @@ function Ground() {
   const h = useHealth();
   return (
     <>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, 0, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, 0, 0]} renderOrder={-10}>
         <planeGeometry args={[460, 460]} />
-        <meshStandardMaterial color={mix('#9b8b63', '#6c9a52', h)} />
+        <meshStandardMaterial color={mix('#9b8b63', '#6c9a52', h)} depthWrite={false} />
       </mesh>
       {/* gramado da Esplanada */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, 0.01, -20]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, 0.01, -20]} renderOrder={-9}>
         <planeGeometry args={[42, 226]} />
-        <meshStandardMaterial color={mix('#8d8a55', '#4f9a3f', h)} />
+        <meshStandardMaterial color={mix('#8d8a55', '#4f9a3f', h)} depthWrite={false} />
       </mesh>
     </>
   );
@@ -59,14 +59,14 @@ function Roads() {
         const len = Math.hypot(r.x2 - r.x1, r.z2 - r.z1) + r.w;
         return (
           <group key={i}>
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(r.x1 + r.x2) / 2, 0.02 + i * 0.001, (r.z1 + r.z2) / 2]} receiveShadow>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(r.x1 + r.x2) / 2, 0.02, (r.z1 + r.z2) / 2]} receiveShadow renderOrder={-7}>
               <planeGeometry args={horiz ? [len, r.w] : [r.w, len]} />
-              <meshStandardMaterial color="#2e3034" roughness={0.95} />
+              <meshStandardMaterial color="#2e3034" roughness={0.95} depthWrite={false} />
             </mesh>
             {/* calçadas */}
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(r.x1 + r.x2) / 2, 0.015, (r.z1 + r.z2) / 2]} receiveShadow>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(r.x1 + r.x2) / 2, 0.015, (r.z1 + r.z2) / 2]} receiveShadow renderOrder={-8}>
               <planeGeometry args={horiz ? [len, r.w + 4] : [r.w + 4, len]} />
-              <meshStandardMaterial color="#9c968a" />
+              <meshStandardMaterial color="#9c968a" depthWrite={false} />
             </mesh>
           </group>
         );

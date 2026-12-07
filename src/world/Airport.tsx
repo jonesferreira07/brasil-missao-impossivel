@@ -332,9 +332,9 @@ const Plane = forwardRef<THREE.Group, { animate?: boolean }>(function Plane({ an
         {/* empenagem */}
         <mesh geometry={parts.fin} position={[0, 1.1, 0]} material={livery} castShadow />
         {[1, -1].map((sx) => (
-          <mesh key={sx} position={[sx * 0.2, 4.3, -17.3]} rotation={[0, sx * (Math.PI / 2), 0]}>
+          <mesh key={sx} position={[sx * 0.245, 4.3, -17.3]} rotation={[0, sx * (Math.PI / 2), 0]}>
             <planeGeometry args={[2.4, 1.68]} />
-            <meshStandardMaterial map={parts.flagTex} />
+            <meshStandardMaterial map={parts.flagTex} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
           </mesh>
         ))}
         {([1, -1] as const).map((sx) => (
@@ -399,9 +399,9 @@ export function Airport() {
   ]);
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(runwayX1 + runwayX2) / 2, 0.03, runwayZ]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(runwayX1 + runwayX2) / 2, 0.03, runwayZ]} receiveShadow renderOrder={-6}>
         <planeGeometry args={[runwayX2 - runwayX1, 16]} />
-        <meshStandardMaterial color="#3a3c40" />
+        <meshStandardMaterial color="#3a3c40" depthWrite={false} />
       </mesh>
       {marks.map((x) => (
         <mesh key={x} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.045, runwayZ]}>
@@ -410,9 +410,9 @@ export function Airport() {
         </mesh>
       ))}
       {/* pátio até a rua */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[140, 0.025, -155]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[140, 0.025, -155]} receiveShadow renderOrder={-7.5}>
         <planeGeometry args={[40, 30]} />
-        <meshStandardMaterial color="#8b8b85" />
+        <meshStandardMaterial color="#8b8b85" depthWrite={false} />
       </mesh>
       {/* tapete vermelho */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[141, 0.05, -166]}>

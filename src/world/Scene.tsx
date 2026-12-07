@@ -26,7 +26,7 @@ function Atmosphere() {
   }, [h]);
   return (
     <>
-      <Sky distance={4500} sunPosition={[120, 60 + h * 40, 80]} turbidity={12 - h * 9} rayleigh={0.6 + h * 1.6} mieCoefficient={0.01} mieDirectionalG={0.85} />
+      <Sky ref={(sky) => { if (sky) sky.renderOrder = -100; }} distance={4500} sunPosition={[120, 60 + h * 40, 80]} turbidity={12 - h * 9} rayleigh={0.6 + h * 1.6} mieCoefficient={0.01} mieDirectionalG={0.85} />
       <hemisphereLight args={[h > 0.5 ? '#cfe6ff' : '#e8d3b0', '#5a5040', 0.9 + h * 0.4]} />
       <ambientLight intensity={0.25} />
     </>

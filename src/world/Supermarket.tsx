@@ -80,9 +80,9 @@ export function Supermarket() {
   return (
     <group>
       {/* piso */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cx, 0.04, cz]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cx, 0.04, cz]} receiveShadow renderOrder={-6}>
         <planeGeometry args={[W, D]} />
-        <meshStandardMaterial color="#d9d6cf" />
+        <meshStandardMaterial color="#d9d6cf" depthWrite={false} />
       </mesh>
       {/* paredes */}
       <mesh position={[cx, s.h / 2, s.minZ + 0.4]} castShadow material={wallMat}>
