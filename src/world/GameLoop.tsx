@@ -10,6 +10,8 @@ import { IS_TOUCH } from '../game/device';
 import type { Step } from '../missions/types';
 import { resolveCircle } from './layout';
 import { isBlocked } from './Player';
+import { AD_SLOTS } from '../game/ads';
+import { adInteractPoint } from './AdSpaces';
 
 export const MONTH_SECONDS = 80;
 
@@ -107,6 +109,16 @@ export function GameLoop() {
       if (!prompt && Math.hypot(px - 139, pz + 164.2) < 2.6) {
         prompt = '[E] Falar com a Primeira-Dama';
         action = () => s.openDialogue('Primeira-Dama (fictícia)', FIRST_LADY[(ladyIdx++) % FIRST_LADY.length]);
+      }
+      if (!prompt) {
+        for (const ad of AD_SLOTS) {
+          const [ax, az] = adInteractPoint(ad);
+          if (Math.hypot(px - ax, pz - az) < (ad.kind === 'outdoor' ? 4.5 : 6)) {
+            prompt = ad.sponsor ? `[E] Anúncio: ${ad.sponsor.name}` : `[E] Espaço publicitário ${String(ad.num).padStart(2, '0')} — anuncie aqui`;
+            action = () => s.set({ adSlot: ad.id });
+            break;
+          }
+        }
       }
       if (!prompt) {
         let bestP = 2.8;

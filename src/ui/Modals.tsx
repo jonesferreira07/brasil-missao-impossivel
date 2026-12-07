@@ -5,6 +5,7 @@ import { guard, useOpenGuard } from './guard';
 import { useGame } from '../game/store';
 import { MISSIONS, NEGOTIATION } from '../missions/data';
 import { SITE } from '../game/config';
+import { ADS_CONTACT, AD_SLOTS } from '../game/ads';
 
 // ------------------------------------------------------------ Decisão
 export function DecisionModal() {
@@ -230,6 +231,63 @@ export function MissionIntro() {
         >
           Assumir a missão
         </button>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ Espaço publicitário
+export function AdModal() {
+  const id = useGame((s) => s.adSlot);
+  const set = useGame((s) => s.set);
+  useOpenGuard(!!id);
+  const slot = AD_SLOTS.find((a) => a.id === id);
+  if (!slot) return null;
+  const close = () => set({ adSlot: null });
+  const n = String(slot.num).padStart(2, '0');
+  const sp = slot.sponsor;
+  return (
+    <div className="overlay" onClick={close}>
+      <div className="panel" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: '.2em', color: 'var(--yellow)' }}>
+          ESPAÇO PUBLICITÁRIO {n} · {slot.kind === 'outdoor' ? 'OUTDOOR' : 'EMPENA (PAINEL GIGANTE)'}
+        </div>
+        {sp ? (
+          <>
+            <h3>{sp.name}</h3>
+            {sp.blurb && <div className="sub">{sp.blurb}</div>}
+            <div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
+              {sp.url && (
+                <a className="btn primary" href={sp.url} target="_blank" rel="noopener noreferrer sponsored">
+                  Visitar anunciante ↗
+                </a>
+              )}
+              <button className="btn" onClick={guard(close)}>
+                Voltar ao jogo
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h3>Sua marca na cidade do jogo</h3>
+            <div className="sub">
+              Este espaço ({slot.where}) está disponível. Cada partida percorre a cidade inteira, e quem joga vê os outdoors e painéis gigantes no caminho das missões, no celular e no computador.
+            </div>
+            <ul style={{ margin: '12px 0 0', paddingLeft: 18, lineHeight: 1.6, fontSize: 14 }}>
+              <li>{slot.kind === 'outdoor' ? 'Outdoor 10 × 4 m, iluminado, à beira da avenida' : `Painel de ${slot.size?.[0]} × ${slot.size?.[1]} m na lateral de um prédio`}</li>
+              <li>Arte própria (imagem) ou texto com as suas cores</li>
+              <li>Ao se aproximar, o jogador vê o seu nome e um link para o seu site</li>
+            </ul>
+            <div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
+              <a className="btn primary" href={ADS_CONTACT.url} target="_blank" rel="noopener noreferrer">
+                Quero anunciar aqui ↗
+              </a>
+              <button className="btn" onClick={guard(close)}>
+                Voltar ao jogo
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

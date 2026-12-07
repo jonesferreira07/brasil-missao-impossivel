@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { brl, IND_META, IND_ORDER, monthLabel, type EndingId } from '../economy/model';
 import { GAME, SITE } from '../game/config';
+import { ADS_CONTACT } from '../game/ads';
 import { isMuted, setMuted, sfx } from '../game/sfx';
 import { useGame } from '../game/store';
 import { MISSIONS } from '../missions/data';
@@ -83,6 +84,9 @@ export function PauseMenu() {
         </button>
         <a className="btn site-btn" href={SITE.url} target="_blank" rel="noopener noreferrer">
           {SITE.name} — veja os números reais ↗
+        </a>
+        <a className="btn" href={ADS_CONTACT.url} target="_blank" rel="noopener noreferrer">
+          Anuncie no jogo: outdoors e painéis na cidade ↗
         </a>
       </div>
     </div>

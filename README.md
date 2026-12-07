@@ -81,3 +81,10 @@ dependem do contexto (confiança, popularidade, serviços, déficit).
 ## Expansões sugeridas
 Física com Rapier, modelos GLTF originais, ciclo dia/noite, mais cidades (Rio, SP), eventos aleatórios,
 trilha sonora original, missões secundárias e um sistema de eleição ao fim do mandato.
+
+## Espaços publicitários
+
+A cidade tem 10 espaços para anúncio: 6 outdoors iluminados e 4 empenas, que são painéis gigantes na lateral de prédios. Todos ficam em `src/game/ads.ts`.
+Os espaços livres mostram "SEU ANÚNCIO AQUI" com o número do espaço. Quando o jogador se aproxima, aparece a opção de abrir os detalhes e o link de contato (`ADS_CONTACT`).
+
+Para vender um espaço, preencha o campo `sponsor` dele com nome, link e uma arte em `public/ads/` ou texto com cores. Depois, faça commit/push: o site é republicado sozinho.

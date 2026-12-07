@@ -6,6 +6,7 @@ import { Airport, IntroScene } from './Airport';
 import { CameraRig } from './CameraRig';
 import { City, useHealth } from './City';
 import { Dynamic } from './Dynamic';
+import { AdSpaces } from './AdSpaces';
 import { GameLoop } from './GameLoop';
 import { Landmarks } from './Landmarks';
 import { MissionActors } from './MissionActors';
@@ -41,6 +42,7 @@ export function Scene() {
       <Landmarks />
       <Supermarket />
       <Dynamic />
+      <AdSpaces />
       <Traffic />
       <Pedestrians />
       <MissionActors />

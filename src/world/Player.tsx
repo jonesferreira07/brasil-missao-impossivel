@@ -9,7 +9,7 @@ import { Person, type AnimState } from './Person';
 
 export function isBlocked() {
   const s = useGame.getState();
-  return s.screen !== 'playing' || s.paused || s.decisionOpen || s.negotiationOpen || !!s.outcome || s.missionIntro || s.showHowTo || s.showHistory || !!s.dialogue || s.electionOpen;
+  return s.screen !== 'playing' || s.paused || s.decisionOpen || s.negotiationOpen || !!s.outcome || s.missionIntro || s.showHowTo || s.showHistory || !!s.dialogue || !!s.adSlot || s.electionOpen;
 }
 
 const lerpAngle = (a: number, b: number, t: number) => {

@@ -84,6 +84,8 @@ export interface GameState {
   headlines: string[];
   notifications: Notif[];
   dialogue: Dialogue | null;
+  /** Espaço publicitário aberto (id do slot) */
+  adSlot: string | null;
   decisionOpen: boolean;
   negotiationOpen: boolean;
   outcome: OutcomeView | null;
@@ -171,6 +173,7 @@ export const useGame = create<GameState>((set, get) => {
     headlines: [...INITIAL_HEADLINES],
     notifications: [],
     dialogue: null,
+    adSlot: null,
     decisionOpen: false,
     negotiationOpen: false,
     outcome: null,

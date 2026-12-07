@@ -1,0 +1,3 @@
+Coloque aqui as artes dos anunciantes (JPG ou PNG) e aponte o arquivo no campo
+`sponsor.image` do espaço correspondente em src/game/ads.ts, ex.: image: 'ads/padaria.jpg'.
+Proporções: outdoor 5:2 (1500x600) · empena: mesma proporção do painel (ver `size` do espaço).

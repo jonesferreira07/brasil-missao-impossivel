@@ -7,7 +7,7 @@ import { useGame } from './game/store';
 import { ElectionModal, FinalScreen, IntroOverlay } from './ui/Election';
 import { HUD } from './ui/HUD';
 import { EndingScreen, History, HowToPlay, MainMenu, PauseMenu } from './ui/Menus';
-import { DecisionModal, MissionIntro, NegotiationModal, OutcomeModal } from './ui/Modals';
+import { AdModal, DecisionModal, MissionIntro, NegotiationModal, OutcomeModal } from './ui/Modals';
 import { Scene } from './world/Scene';
 
 export default function App() {
@@ -41,6 +41,7 @@ export default function App() {
         <DecisionModal />
         <NegotiationModal />
         <OutcomeModal />
+        <AdModal />
         <PauseMenu />
         <History />
         <HowToPlay />
